@@ -245,9 +245,10 @@ void handleFrame(uint64_t bits, uint8_t n) {
   framesOk++;
 
   uint32_t nowMs = millis();
-  if (!inSession && (state == 0x02 || state == 0x03)) startSession(nowMs);
+  bool started = false;
+  if (!inSession && (state == 0x02 || state == 0x03)) { startSession(nowMs); started = true; }
 
-  if (inSession && lastFrameMs) {
+  if (inSession && !started && lastFrameMs) {
     uint32_t dt = nowMs - lastFrameMs;
     if (dt < 1000 && curSpeed10 > 0) {
       sesWalkMs += dt;
@@ -256,7 +257,7 @@ void handleFrame(uint64_t bits, uint8_t n) {
   }
   lastFrameMs = nowMs;
 
-  if (state != curState || spd != curSpeed10) {
+  if (state != curState || spd != curSpeed10 || started) {
     if (state != curState) {
       liveForce = true;
       logMsg("state: %s", stateName(state));
