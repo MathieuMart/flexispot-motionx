@@ -432,7 +432,7 @@ function createChart(host){
     for (const p of hr){ const dt = Math.abs(p[0] - t); if (dt < bestDt){ bestDt = dt; bpm = p[1]; } }
     cur.style.left = pin.style.left = hover * 100 + '%';
     pin.style.top = Math.min(100, yPct(v)) + '%';
-    tip.innerHTML = '<b>' + v.toFixed(1) + ' km/h</b>' + (bpm !== null ? ' · <b style="color:var(--pink)">♥ ' + bpm + '</b>' : '') + ' · ' + dur(t / 1000);
+    tip.innerHTML = '<b>' + v.toFixed(1) + ' km/h</b>' + (bpm !== null ? ' · <b style="color:var(--pink)">♥ ' + Math.round(Number(bpm)) + '</b>' : '') + ' · ' + dur(t / 1000);
     const w = plot.clientWidth, half = tip.offsetWidth / 2;
     tip.style.left = Math.max(half, Math.min(w - half, hover * w)) + 'px';
   }
@@ -741,7 +741,7 @@ async function loadDetail(file){
     const s = await fetchSession(file), el = document.getElementById('d-' + file);
     if (!el) return;
     const c = s.computed || {};
-    const hrCap = c.hr_avg ? ' · <span style="color:var(--pink)">♥ avg ' + c.hr_avg + ' / max ' + c.hr_max + ' bpm</span>' : '';
+    const hrCap = c.hr_avg ? ' · <span style="color:var(--pink)">♥ avg ' + Math.round(Number(c.hr_avg)) + ' / max ' + Math.round(Number(c.hr_max)) + ' bpm</span>' : '';
     el.innerHTML = '<div class="cap"><span>' + (c.hr_avg ? 'Speed & HR · ' : 'Speed · ') + dur(s.duration_s || 0) + ' total' + (s.pause_s ? ', ' + dur(s.pause_s) + ' paused' : '') + '</span><span class="num">max ' + (s.max_kmh || 0).toFixed(1) + ' km/h' + hrCap + '</span></div><div></div>';
     createChart(el.lastChild).set(s.events || [], (s.duration_s || 1) * 1000, { hr: s.hr || [] });
   }catch(e){ const el = document.getElementById('d-' + file); if (el) el.innerHTML = '<div class="empty-state" style="padding:0">Couldn\u2019t load this session.</div>'; }

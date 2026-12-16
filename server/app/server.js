@@ -148,10 +148,23 @@ function broadcast(event, data) {
   for (const res of streams) res.write(msg);
 }
 
+// Keeps only well-formed [ms >= 0, bpm 30..240] pairs (session files can come from any client).
+function cleanHr(hr) {
+  if (!Array.isArray(hr)) return [];
+  const out = [];
+  for (const p of hr) {
+    if (!Array.isArray(p)) continue;
+    const ms = Math.round(Number(p[0])), bpm = Math.round(Number(p[1]));
+    if (Number.isFinite(ms) && ms >= 0 && Number.isFinite(bpm) && bpm >= 30 && bpm <= 240) out.push([ms, bpm]);
+    if (out.length >= 20000) break;
+  }
+  return out;
+}
+
 function mergeHrPoints(existing, incoming) {
   const byMs = new Map();
-  if (Array.isArray(existing)) for (const [ms, bpm] of existing) byMs.set(ms, bpm);
-  for (const [ms, bpm] of incoming) byMs.set(ms, bpm);
+  for (const [ms, bpm] of cleanHr(existing)) byMs.set(ms, bpm);
+  for (const [ms, bpm] of cleanHr(incoming)) byMs.set(ms, bpm);
   return Array.from(byMs.entries()).sort((a, b) => a[0] - b[0]);
 }
 
@@ -202,6 +215,7 @@ function attachLateHr(samples) {
     try {
       const p = path.join(DATA_DIR, f);
       const s = JSON.parse(fs.readFileSync(p, 'utf8'));
+      if (!(s.received_at > Date.now() / 1000 - 6 * 3600)) continue;   // only recently uploaded sessions
       const endS = s.start + Math.max(s.duration_s || 0, 1);
       const added = [];
       for (const [ts, bpm] of samples) {
@@ -228,6 +242,7 @@ function onHeartRate(body) {
   if (!raw) throw new Error('expected { samples: [[ts, bpm], ...] } or { bpm }');
   if (raw.length > 5000) throw new Error('too many HR samples in one batch');
   const accepted = [];
+  const nowS = Math.floor(Date.now() / 1000);
   for (const item of raw) {
     if (!Array.isArray(item) || item.length < 2) continue;
     let ts = Number(item[0]);
@@ -235,7 +250,7 @@ function onHeartRate(body) {
     if (!Number.isFinite(ts) || !Number.isFinite(bpm)) continue;
     if (ts > 1e12) ts = Math.round(ts / 1000);                // accept ms epoch defensively
     else ts = Math.round(ts);
-    if (ts < 1700000000 || bpm < 30 || bpm > 240) continue;
+    if (ts < nowS - 6 * 3600 || ts > nowS + 60 || bpm < 30 || bpm > 240) continue;
     hrBuffer.set(ts, bpm);
     accepted.push([ts, bpm]);
   }
@@ -326,6 +341,7 @@ function fileNameFor(s) {
 
 function saveSession(s) {
   s.received_at = Math.floor(Date.now() / 1000);
+  if ('hr' in s) s.hr = cleanHr(s.hr);
   if (!s.start) {                                            // the ESP32 did not have the time yet: estimate it
     s.start = s.received_at - (s.duration_s || 0);
     s.start_estimated = true;
@@ -540,6 +556,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/hr') {
+      // The watch sends JSON without an Origin header; a page of another site is refused.
+      if (!sameOrigin(req) || !/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(res, 403, { error: 'heart rate must be sent as JSON by the watch' });
       return send(res, 200, onHeartRate(JSON.parse(await readBody(req))));
     }
 
