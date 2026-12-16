@@ -20,3 +20,8 @@ _local/
 xcuserdata/
 DerivedData/
 *.xcuserstate
+
+# AI agent skills / local tool config
+.agents/
+.claude/
+skills-lock.json
