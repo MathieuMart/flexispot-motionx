@@ -9,6 +9,7 @@ struct WalkActivityAttributes: ActivityAttributes {
         var steps: Int
         var kcal: Int
         var walkS: Int
+        var heartRate: Int? = nil
         var stateLabel: String
         /// Belt is moving: the timer ticks on its own, even without an update from the app.
         var moving: Bool

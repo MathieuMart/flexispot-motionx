@@ -31,7 +31,7 @@ struct LiveView: View {
                 speedCard(live: live, stale: stale)
 
                 if inSession, let live {
-                    sessionCard(live)
+                    sessionCard(live, now: now)
                 }
                 todayCard(live: inSession ? live : nil)
             }
@@ -84,16 +84,36 @@ struct LiveView: View {
                 .gaugeStyle(.accessoryLinearCapacity)
                 .tint(.accentColor)
                 .padding(.horizontal, 24)
+            deskModeButton
+                .padding(.top, 8)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
-    private func sessionCard(_ live: LiveState) -> some View {
-        let est = Estimator.compute(model.live.points, endMs: live.sessionMs, profile: model.history.profile)
+    private var deskModeButton: some View {
+        let on = model.history.profile.isDeskMode
+        return Button {
+            Task { await model.setDeskMode(!on) }
+        } label: {
+            Label(on ? "Hands on desk (−10% kcal)" : "Free arms",
+                  systemImage: on ? "laptopcomputer" : "figure.walk")
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(on ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12), in: Capsule())
+                .foregroundStyle(on ? Color.accentColor : Color.secondary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func sessionCard(_ live: LiveState, now: Date) -> some View {
+        let est = Estimator.liveValues(live: live, points: model.live.points, profile: model.history.profile)
+        let hr = live.freshHeartRate(now: now)
         return VStack(alignment: .leading, spacing: 12) {
             Text("Current session").font(.headline)
+            heartRateRow(hr)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 StatTile(title: "Duration", value: Fmt.hms(live.elapsedS), systemImage: "stopwatch")
                 StatTile(title: "Walking", value: Fmt.hms(live.walkS), systemImage: "figure.walk", tint: .green)
@@ -103,7 +123,7 @@ struct LiveView: View {
                 StatTile(title: "Pace", value: live.speedKmh > 0 ? Fmt.hms(3600 / live.speedKmh) : "–", unit: "/km", systemImage: "speedometer", tint: .purple)
             }
             if !model.live.points.isEmpty {
-                SpeedChart(points: model.live.points, endMs: live.sessionMs, live: true)
+                SpeedChart(points: model.live.points, endMs: live.sessionMs, hrPoints: model.live.hrPoints, live: true)
                     .frame(height: 160)
                     .padding(.top, 4)
             }
@@ -112,12 +132,44 @@ struct LiveView: View {
         .background(.background.secondary.opacity(0.5), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
+    /// Apple Watch heart rate, or why it is missing.
+    private func heartRateRow(_ hr: Int?) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: hr != nil ? "heart.fill" : "heart")
+                .font(.title)
+                .foregroundStyle(.pink)
+                .symbolEffect(.pulse, isActive: hr != nil)
+            if let hr {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(hr)")
+                        .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
+                        .contentTransition(.numericText(value: Double(hr)))
+                        .animation(.snappy, value: hr)
+                    Text("bpm").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Label("Apple Watch", systemImage: "applewatch.radiowaves.left.and.right")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Waiting for the Apple Watch…").font(.subheadline.weight(.semibold))
+                    Text("Open MotionX on the watch if the heart rate does not show up.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.pink.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
     /// Today = finished sessions + ongoing session.
     private func todayCard(live: LiveState?) -> some View {
         let t = model.history.today
         var dist = t.distanceM, walk = t.walkS, steps = t.steps
         if let live {
-            let est = Estimator.compute(model.live.points, endMs: live.sessionMs, profile: model.history.profile)
+            let est = Estimator.liveValues(live: live, points: model.live.points, profile: model.history.profile)
             dist += live.distanceM; walk += live.walkS; steps += est.steps
         }
         return VStack(alignment: .leading, spacing: 12) {

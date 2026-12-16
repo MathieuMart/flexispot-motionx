@@ -25,6 +25,18 @@ final class SessionsStore {
         loadedOnce = true
     }
 
+    func setDeskMode(_ enabled: Bool, api: APIClient?) async {
+        guard let api else { return }
+        let previous = profile.deskMode
+        profile.deskMode = enabled
+        do {
+            profile = try await api.updateSettings(SettingsPatch(deskMode: enabled))
+            await refresh(api: api)
+        } catch {
+            profile.deskMode = previous
+        }
+    }
+
     struct Totals { var distanceM = 0.0; var walkS = 0; var steps = 0; var kcal = 0; var count = 0 }
 
     func totals(since date: Date) -> Totals {

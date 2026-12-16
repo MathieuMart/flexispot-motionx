@@ -3,6 +3,8 @@ import Observation
 
 /// Tracks the treadmill state in real time through the Server-Sent Events stream /api/stream,
 /// falling back to GET /api/live if the stream drops.
+/// With `pollInterval` set (Apple Watch), it only polls GET /api/live: watchOS does not reliably keep
+/// a long-lived streaming request open, especially when its traffic goes through the iPhone.
 @MainActor @Observable
 final class LiveStore {
     enum Connection: Equatable {
@@ -12,6 +14,7 @@ final class LiveStore {
 
     private(set) var live: LiveState?
     private(set) var points: [TracePoint] = []
+    private(set) var hrPoints: [HRPoint] = []
     private(set) var traceSessionId = 0
     private(set) var connection: Connection = .idle
 
@@ -22,6 +25,11 @@ final class LiveStore {
     @ObservationIgnored private var currentBase: URL?
 
     var isRunning: Bool { task != nil }
+
+    /// Polls GET /api/live at this interval instead of opening the SSE stream.
+    @ObservationIgnored var pollInterval: Duration?
+    /// Poll mode: session of the last state received, to report the end of a session.
+    @ObservationIgnored private var polledSessionId: Int?
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -49,6 +57,7 @@ final class LiveStore {
     }
 
     private func run(_ api: APIClient) async {
+        if let pollInterval { return await poll(api, every: pollInterval) }
         while !Task.isCancelled {
             connection = .connecting
             do {
@@ -64,6 +73,26 @@ final class LiveStore {
                 }
             }
             try? await Task.sleep(for: .seconds(3))
+        }
+    }
+
+    private func poll(_ api: APIClient, every interval: Duration) async {
+        connection = .connecting
+        while !Task.isCancelled {
+            do {
+                let r = try await api.live()
+                if Task.isCancelled { return }
+                apply(live: r.live, trace: r.trace)
+                connection = .streaming
+                // The stream announces finished sessions; here, detect it from the state itself.
+                let sid = r.live?.inSession == true ? r.live?.sessionId : nil
+                if let ended = polledSessionId, sid != ended { onSessionEvent?(StreamSession(file: nil, id: nil)) }
+                polledSessionId = sid
+            } catch {
+                if Task.isCancelled { return }
+                connection = .failed(error.localizedDescription)
+            }
+            try? await Task.sleep(for: interval)
         }
     }
 
@@ -97,8 +126,18 @@ final class LiveStore {
         case "live":
             guard let d = try? dec.decode(StreamLive.self, from: data) else { return }
             live = d.live
-            if let sid = d.sessionId, sid != traceSessionId { traceSessionId = sid; points = [] }
-            if let p = d.point { points.append(p) }
+            if let sid = d.sessionId, sid != traceSessionId { traceSessionId = sid; points = []; hrPoints = [] }
+            if let p = d.point {
+                if let last = points.last, p.ms < last.ms { points = []; hrPoints = [] }
+                points.append(p)
+            }
+            if let hp = d.hrPoint {
+                if let last = hrPoints.last, hp.ms == last.ms {
+                    hrPoints[hrPoints.count - 1] = hp
+                } else if hrPoints.last.map({ hp.ms > $0.ms }) ?? true {
+                    hrPoints.append(hp)
+                }
+            }
             connection = .streaming
             onUpdate?()
         case "session":
@@ -111,7 +150,11 @@ final class LiveStore {
 
     private func apply(live: LiveState?, trace: Trace?) {
         self.live = live
-        if let trace { traceSessionId = trace.sessionId; points = trace.events }
+        if let trace {
+            traceSessionId = trace.sessionId
+            points = trace.events
+            hrPoints = trace.hr ?? []
+        }
         onUpdate?()
     }
 }

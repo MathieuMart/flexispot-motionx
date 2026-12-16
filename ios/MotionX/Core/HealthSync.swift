@@ -23,15 +23,18 @@ final class HealthSync {
     private(set) var lastSync: Date? = UserDefaults.standard.object(forKey: "health.lastSync") as? Date
     private(set) var lastMessage: String? = UserDefaults.standard.string(forKey: "health.lastMessage")
     private(set) var authStatus: HKAuthorizationStatus = .notDetermined
+    private(set) var heartRateAuthStatus: HKAuthorizationStatus = .notDetermined
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
     var isAuthorized: Bool { authStatus == .sharingAuthorized }
+    var isHeartRateAuthorized: Bool { heartRateAuthStatus == .sharingAuthorized }
 
     private var shareTypes: Set<HKSampleType> {
         [HKObjectType.workoutType(),
          HKQuantityType(.distanceWalkingRunning),
          HKQuantityType(.activeEnergyBurned),
-         HKQuantityType(.stepCount)]
+         HKQuantityType(.stepCount),
+         HKQuantityType(.heartRate)]
     }
 
     init() { refreshStatus() }
@@ -39,6 +42,7 @@ final class HealthSync {
     func refreshStatus() {
         guard isAvailable else { return }
         authStatus = store.authorizationStatus(for: HKObjectType.workoutType())
+        heartRateAuthStatus = store.authorizationStatus(for: HKQuantityType(.heartRate))
     }
 
     func requestAuthorization() async throws {
@@ -128,6 +132,18 @@ final class HealthSync {
         add(.distanceWalkingRunning, .meter(), s.distanceM)
         add(.activeEnergyBurned, .kilocalorie(), Double(s.kcal))
         add(.stepCount, .count(), Double(s.steps))
+        if isHeartRateAuthorized, let hr = s.hr, !hr.isEmpty {
+            let bpmUnit = HKUnit.count().unitDivided(by: .minute())
+            let hrType = HKQuantityType(.heartRate)
+            for p in hr where (30...240).contains(p.bpm) {
+                let sampleDate = min(end, max(start, start.addingTimeInterval(p.seconds)))
+                samples.append(HKQuantitySample(type: hrType,
+                                                quantity: HKQuantity(unit: bpmUnit, doubleValue: Double(p.bpm)),
+                                                start: sampleDate, end: sampleDate,
+                                                metadata: [HKMetadataKeySyncIdentifier: "\(syncId).hr.\(p.ms)",
+                                                           HKMetadataKeySyncVersion: 1]))
+            }
+        }
         if !samples.isEmpty { try await builder.addSamples(samples) }
 
         try await builder.addMetadata([

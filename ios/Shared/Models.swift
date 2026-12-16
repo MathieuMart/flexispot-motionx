@@ -2,6 +2,23 @@ import Foundation
 
 // JSON formats of the Node server (server.js). The decoder converts snake_case keys → camelCase.
 
+/// Server-computed live estimate for the session in progress (includes missed-packet recovery).
+struct LiveEstimate: Decodable, Equatable {
+    var steps: Int
+    var kcal: Double
+    var stepsPerMin: Int?
+    var kcalPerH: Int?
+}
+
+/// Totals walked before a short pause when the current session continues the same walk.
+struct LiveCarry: Decodable, Equatable {
+    var distanceM: Double
+    var walkS: Int
+    var steps: Int
+    var kcal: Int
+    var sessions: Int?
+}
+
 /// Last state sent by the ESP32 (UDP → server → SSE).
 struct LiveState: Decodable, Equatable {
     var device: String?
@@ -16,6 +33,10 @@ struct LiveState: Decodable, Equatable {
     var elapsedS: Int
     var walkS: Int
     var distanceM: Double
+    var est: LiveEstimate?
+    var carry: LiveCarry?
+    var hrBpm: Int?
+    var hrAt: Double?            // ms epoch, server clock
     var receivedAt: Double?      // ms epoch, server clock
     var from: String?            // ESP32 IP as seen by the server
     var via: String?
@@ -26,7 +47,7 @@ struct LiveState: Decodable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case device, fw, signal, state, stateName, speedKmh, inSession, sessionId, sessionMs
-        case elapsedS, walkS, distanceM, receivedAt, from, via, ip, rssi, stored, pending
+        case elapsedS, walkS, distanceM, est, carry, hrBpm, hrAt, receivedAt, from, via, ip, rssi, stored, pending
     }
 
     init(from decoder: Decoder) throws {
@@ -43,6 +64,10 @@ struct LiveState: Decodable, Equatable {
         elapsedS = c.v(.elapsedS, 0)
         walkS = c.v(.walkS, 0)
         distanceM = c.v(.distanceM, 0)
+        est = c.v(.est, nil)
+        carry = c.v(.carry, nil)
+        hrBpm = c.v(.hrBpm, nil)
+        hrAt = c.v(.hrAt, nil)
         receivedAt = c.v(.receivedAt, nil)
         from = c.v(.from, nil)
         via = c.v(.via, nil)
@@ -56,6 +81,12 @@ struct LiveState: Decodable, Equatable {
     func isStale(now: Date = .now) -> Bool {
         guard let r = receivedAt else { return true }
         return now.timeIntervalSince1970 * 1000 - r > 20_000
+    }
+
+    /// Live Apple Watch heart rate, if received within the last 30 s.
+    func freshHeartRate(now: Date = .now) -> Int? {
+        guard let bpm = hrBpm, let at = hrAt else { return nil }
+        return now.timeIntervalSince1970 * 1000 - at < 30_000 ? bpm : nil
     }
 
     /// Treadmill counting down, walking or decelerating.
@@ -99,23 +130,71 @@ struct TracePoint: Decodable, Hashable {
     var kmh: Double { Double(speed10) / 10 }
 }
 
+/// A heart-rate sample on a session's timeline: [ms since start, bpm].
+struct HRPoint: Decodable, Hashable {
+    let ms: Int
+    let bpm: Int
+
+    init(ms: Int, bpm: Int) { self.ms = ms; self.bpm = bpm }
+
+    init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        ms = try c.decode(Int.self)
+        bpm = try c.decode(Int.self)
+    }
+
+    var seconds: Double { Double(ms) / 1000 }
+}
+
+/// An absolute heart-rate sample uploaded by the Apple Watch: [unix epoch seconds, bpm].
+struct HRSample: Encodable, Equatable {
+    let ts: Int
+    let bpm: Int
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.unkeyedContainer()
+        try c.encode(ts)
+        try c.encode(bpm)
+    }
+}
+
+struct HRBatch: Encodable {
+    let samples: [HRSample]
+}
+
 struct Trace: Decodable {
     var sessionId: Int
     var events: [TracePoint]
+    var hr: [HRPoint]?
 }
 
 struct Profile: Decodable, Equatable {
     var heightCm: Double = 175
     var weightKg: Double = 75
     var stepFactor: Double?      // steps × this factor (dashboard settings); absent on older servers
+    var deskMode: Bool?          // hands/forearms resting on standing desk (−10% active kcal)
+
+    var isDeskMode: Bool { deskMode ?? false }
 }
 
-/// Values recomputed by the server from the events.
+struct SettingsPatch: Encodable {
+    var deskMode: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case deskMode = "desk_mode"
+    }
+}
+
+/// Values recomputed by the server from the events and HR samples.
 struct Computed: Decodable, Hashable {
     var distanceM: Double
     var walkS: Int
     var steps: Int
     var kcal: Int
+    var hrAvg: Int?
+    var hrMax: Int?
+    var hrMin: Int?
+    var hrCount: Int?
 }
 
 struct SessionSummary: Decodable, Identifiable, Hashable {
@@ -129,13 +208,14 @@ struct SessionSummary: Decodable, Identifiable, Hashable {
     var avgKmh: Double?
     var end: String?
     var startEstimated: Bool?
+    var deskMode: Bool?
     var eventsCount: Int?
     var computed: Computed
     var healthSynced: Bool?
 
     enum CodingKeys: String, CodingKey {
         case file, number = "id", device, fw, start, durationS, maxKmh, avgKmh, end
-        case startEstimated, eventsCount, computed, healthSynced
+        case startEstimated, deskMode, eventsCount, computed, healthSynced
     }
 
     var id: String { file }
@@ -156,11 +236,13 @@ struct SessionDetail: Decodable {
     var avgKmh: Double?
     var end: String?
     var startEstimated: Bool?
+    var deskMode: Bool?
     var events: [TracePoint]
+    var hr: [HRPoint]?
     var computed: Computed
 
     enum CodingKeys: String, CodingKey {
-        case number = "id", start, durationS, maxKmh, avgKmh, end, startEstimated, events, computed
+        case number = "id", start, durationS, maxKmh, avgKmh, end, startEstimated, deskMode, events, hr, computed
     }
 }
 
@@ -179,6 +261,7 @@ struct PendingSession: Decodable {
     var distanceM: Double
     var kcal: Int
     var steps: Int
+    var hr: [HRPoint]?
 }
 
 struct PendingResponse: Decodable {
@@ -190,7 +273,7 @@ struct OKResponse: Decodable { var ok: Bool }
 
 // Payloads of the Server-Sent Events stream /api/stream
 struct StreamInit: Decodable { var live: LiveState?; var trace: Trace? }
-struct StreamLive: Decodable { var live: LiveState; var point: TracePoint?; var sessionId: Int? }
+struct StreamLive: Decodable { var live: LiveState; var point: TracePoint?; var hrPoint: HRPoint?; var sessionId: Int? }
 struct StreamSession: Decodable { var file: String?; var id: Int? }
 
 extension KeyedDecodingContainer {

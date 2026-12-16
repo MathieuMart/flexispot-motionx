@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		AA000000000000000000003D /* MotionXWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000031 /* MotionXWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA000000000000000000004C /* MotionXWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000040 /* MotionXWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -17,6 +18,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = AA0000000000000000000035;
 			remoteInfo = MotionXWidgets;
+		};
+		AA000000000000000000004D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA000000000000000000000B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000044;
+			remoteInfo = MotionXWatch;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -32,6 +40,17 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA000000000000000000004B /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				AA000000000000000000004C /* MotionXWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -40,7 +59,31 @@
 		AA0000000000000000000012 /* MotionX.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MotionX.entitlements; sourceTree = "<group>"; };
 		AA0000000000000000000031 /* MotionXWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MotionXWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000032 /* WidgetInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = WidgetInfo.plist; sourceTree = "<group>"; };
+		AA0000000000000000000040 /* MotionXWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MotionXWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000042 /* WatchInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = WatchInfo.plist; sourceTree = "<group>"; };
+		AA0000000000000000000043 /* MotionXWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MotionXWatch.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		AA000000000000000000004F /* Exceptions for "Shared" folder in "MotionXWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				APIClient.swift,
+				Estimator.swift,
+				LiveStore.swift,
+				Models.swift,
+				SessionsStore.swift,
+			);
+			target = AA0000000000000000000035 /* MotionXWidgets */;
+		};
+		AA0000000000000000000050 /* Exceptions for "Shared" folder in "MotionXWatch" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				WalkActivityAttributes.swift,
+			);
+			target = AA0000000000000000000044 /* MotionXWatch */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		AA0000000000000000000002 /* MotionX */ = {
@@ -55,7 +98,16 @@
 		};
 		AA0000000000000000000034 /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA000000000000000000004F /* Exceptions for "Shared" folder in "MotionXWidgets" target */,
+				AA0000000000000000000050 /* Exceptions for "Shared" folder in "MotionXWatch" target */,
+			);
 			path = Shared;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000041 /* MotionXWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MotionXWatch;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -75,6 +127,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000046 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -83,6 +142,7 @@
 			children = (
 				AA0000000000000000000002 /* MotionX */,
 				AA0000000000000000000033 /* MotionXWidgets */,
+				AA0000000000000000000041 /* MotionXWatch */,
 				AA0000000000000000000034 /* Shared */,
 				AA0000000000000000000005 /* Config */,
 				AA0000000000000000000006 /* Products */,
@@ -95,6 +155,8 @@
 				AA0000000000000000000011 /* Info.plist */,
 				AA0000000000000000000012 /* MotionX.entitlements */,
 				AA0000000000000000000032 /* WidgetInfo.plist */,
+				AA0000000000000000000042 /* WatchInfo.plist */,
+				AA0000000000000000000043 /* MotionXWatch.entitlements */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -104,6 +166,7 @@
 			children = (
 				AA0000000000000000000001 /* MotionX.app */,
 				AA0000000000000000000031 /* MotionXWidgets.appex */,
+				AA0000000000000000000040 /* MotionXWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -119,11 +182,13 @@
 				AA0000000000000000000003 /* Frameworks */,
 				AA0000000000000000000009 /* Resources */,
 				AA000000000000000000003C /* Embed Foundation Extensions */,
+				AA000000000000000000004B /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				AA000000000000000000003E /* PBXTargetDependency */,
+				AA000000000000000000004E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				AA0000000000000000000002 /* MotionX */,
@@ -159,6 +224,29 @@
 			productReference = AA0000000000000000000031 /* MotionXWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		AA0000000000000000000044 /* MotionXWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000048 /* Build configuration list for PBXNativeTarget "MotionXWatch" */;
+			buildPhases = (
+				AA0000000000000000000045 /* Sources */,
+				AA0000000000000000000046 /* Frameworks */,
+				AA0000000000000000000047 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000041 /* MotionXWatch */,
+				AA0000000000000000000034 /* Shared */,
+			);
+			name = MotionXWatch;
+			packageProductDependencies = (
+			);
+			productName = MotionXWatch;
+			productReference = AA0000000000000000000040 /* MotionXWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -173,6 +261,9 @@
 						CreatedOnToolsVersion = 26.0;
 					};
 					AA0000000000000000000035 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					AA0000000000000000000044 = {
 						CreatedOnToolsVersion = 26.0;
 					};
 				};
@@ -193,6 +284,7 @@
 			targets = (
 				AA0000000000000000000007 /* MotionX */,
 				AA0000000000000000000035 /* MotionXWidgets */,
+				AA0000000000000000000044 /* MotionXWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -206,6 +298,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		AA0000000000000000000038 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000047 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -229,6 +328,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000045 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -236,6 +342,11 @@
 			isa = PBXTargetDependency;
 			target = AA0000000000000000000035 /* MotionXWidgets */;
 			targetProxy = AA000000000000000000003F /* PBXContainerItemProxy */;
+		};
+		AA000000000000000000004E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000044 /* MotionXWatch */;
+			targetProxy = AA000000000000000000004D /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -306,7 +417,6 @@
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -343,7 +453,6 @@
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -416,6 +525,74 @@
 			};
 			name = Release;
 		};
+		AA0000000000000000000049 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/MotionXWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/WatchInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = MotionX;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "MotionX reads your heart rate during treadmill sessions to show it on the watch.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "MotionX starts a walking workout during treadmill sessions to measure your heart rate continuously.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = ch.perso.motionx;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ch.perso.motionx.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		AA000000000000000000004A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/MotionXWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/WatchInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = MotionX;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "MotionX reads your heart rate during treadmill sessions to show it on the watch.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "MotionX starts a walking workout during treadmill sessions to measure your heart rate continuously.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = ch.perso.motionx;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ch.perso.motionx.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -442,6 +619,15 @@
 			buildConfigurations = (
 				AA000000000000000000003A /* Debug */,
 				AA000000000000000000003B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000048 /* Build configuration list for PBXNativeTarget "MotionXWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000049 /* Debug */,
+				AA000000000000000000004A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

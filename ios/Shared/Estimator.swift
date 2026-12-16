@@ -1,18 +1,34 @@
 import Foundation
 
 /// Exact copy of the formulas in server.js (strideMeters, kcalPerMin, compute),
-/// to estimate steps and calories during the ongoing session.
+/// to estimate steps and active calories during the ongoing session.
 enum Estimator {
+    static let deskKcalFactor = 0.9
+
     static func strideMeters(_ kmh: Double, _ p: Profile) -> Double {
         let base = p.heightCm * 0.00414
-        let factor = min(1.1, max(0.6, 0.6 + 0.08 * kmh))
+        let factor = min(1.15, max(0.45, sqrt(kmh / 5)))
         return base * factor / (p.stepFactor ?? 1)
     }
 
+    /// Active (net) energy expenditure in kcal/min: Looney et al. (2019, MSSE) level-walking
+    /// metabolic rate minus 1 MET resting (≈ 1.22 W/kg), reduced by 10% in desk mode.
     static func kcalPerMin(_ kmh: Double, _ p: Profile) -> Double {
         guard kmh > 0 else { return 0 }
-        let met = kmh < 3.2 ? 2.0 + 0.25 * kmh : 2.8 + 0.9 * (kmh - 3.2)
-        return met * 3.5 * p.weightKg / 200
+        let s = kmh / 3.6
+        let grossWkg = 1.44 + 1.94 * s + 0.24 * s * s * s
+        let netWkg = max(0, grossWkg - 1.22)
+        return netWkg * p.weightKg * (60.0 / 4184.0) * (p.isDeskMode ? deskKcalFactor : 1)
+    }
+
+    /// Prefers the server's live estimate (which recovers missed packets and restarts),
+    /// falling back to local integration on older servers.
+    static func liveValues(live: LiveState, points: [TracePoint], profile: Profile) -> (steps: Int, kcal: Int) {
+        if let est = live.est {
+            return (est.steps, Int(est.kcal.rounded()))
+        }
+        let c = compute(points, endMs: live.sessionMs, profile: profile)
+        return (c.steps, c.kcal)
     }
 
     static func compute(_ ev: [TracePoint], endMs: Int, profile p: Profile) -> Computed {

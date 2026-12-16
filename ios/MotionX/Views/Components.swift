@@ -51,6 +51,8 @@ struct SpeedChart: View {
 
     let points: [TracePoint]
     let endMs: Int
+    /// Optional heart-rate curve from the Apple Watch, overlaid in pink.
+    var hrPoints: [HRPoint] = []
     /// Session in progress: the speed being walked right now always stays in view.
     var live = false
 
@@ -84,18 +86,41 @@ struct SpeedChart: View {
         return out
     }
 
+    private func hrSeries(to scale: (lo: Double, hi: Double, step: Double)) -> [Point] {
+        guard hrPoints.count >= 2 else { return [] }
+        let bpms = hrPoints.map { Double($0.bpm) }
+        guard let minB = bpms.min(), let maxB = bpms.max() else { return [] }
+        let pad = max(5.0, (maxB - minB) * 0.15)
+        let rLo = max(40.0, minB - pad), rHi = maxB + pad
+        guard rHi > rLo else { return [] }
+        let span = scale.hi - scale.lo
+        return hrPoints.enumerated().map { idx, p in
+            let norm = (Double(p.bpm) - rLo) / (rHi - rLo)
+            return Point(id: idx, t: p.seconds, v: scale.lo + (0.08 + norm * 0.84) * span)
+        }
+    }
+
     var body: some View {
         let s = scale
         let data = series(from: s.lo)
-        Chart(data) { p in
-            AreaMark(x: .value("Time", p.t), yStart: .value("km/h", s.lo), yEnd: .value("km/h", p.v))
-                .interpolationMethod(.stepEnd)
-                .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.35), Color.accentColor.opacity(0.02)],
-                                                startPoint: .top, endPoint: .bottom))
-            LineMark(x: .value("Time", p.t), y: .value("km/h", p.v))
-                .interpolationMethod(.stepEnd)
-                .foregroundStyle(Color.accentColor)
-                .lineStyle(StrokeStyle(lineWidth: 2))
+        let hrData = hrSeries(to: s)
+        Chart {
+            ForEach(data) { p in
+                AreaMark(x: .value("Time", p.t), yStart: .value("km/h", s.lo), yEnd: .value("km/h", p.v))
+                    .interpolationMethod(.stepEnd)
+                    .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.35), Color.accentColor.opacity(0.02)],
+                                                    startPoint: .top, endPoint: .bottom))
+                LineMark(x: .value("Time", p.t), y: .value("km/h", p.v), series: .value("Series", "Speed"))
+                    .interpolationMethod(.stepEnd)
+                    .foregroundStyle(Color.accentColor)
+                    .lineStyle(StrokeStyle(lineWidth: 2))
+            }
+            ForEach(hrData) { p in
+                LineMark(x: .value("Time", p.t), y: .value("km/h", p.v), series: .value("Series", "HR"))
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(Color.pink.opacity(0.9))
+                    .lineStyle(StrokeStyle(lineWidth: 1.75))
+            }
         }
         .chartYScale(domain: s.lo...s.hi)
         .chartXScale(domain: 0...max(10, data.last?.t ?? 10))

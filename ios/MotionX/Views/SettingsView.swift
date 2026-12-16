@@ -42,6 +42,16 @@ struct SettingsView: View {
                         Label("Health is not available on this device", systemImage: "heart.slash")
                     } else if model.health.isAuthorized {
                         Label("Access granted", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+                        if !model.health.isHeartRateAuthorized {
+                            Button {
+                                Task {
+                                    do { try await model.health.requestAuthorization() }
+                                    catch { healthError = error.localizedDescription }
+                                }
+                            } label: {
+                                Label("Allow Heart Rate in Health", systemImage: "heart.fill")
+                            }
+                        }
                         Toggle("Automatic sync", isOn: $model.autoHealthSync)
                         Button {
                             Task { await model.syncHealthNow() }
@@ -81,7 +91,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Apple Health")
                 } footer: {
-                    Text("Each session becomes an indoor “Walking” workout, with distance, calories and steps. Sync happens when the app opens, as soon as a session ends while the app is open, and from time to time in the background. You can turn off the iOS shortcut: sessions already transferred will not be sent again.")
+                    Text("Each session becomes an indoor “Walking” workout, with distance, active calories, steps and Apple Watch heart rate. Sync happens when the app opens, as soon as a session ends while the app is open, and from time to time in the background. You can turn off the iOS shortcut: sessions already transferred will not be sent again.")
                 }
 
                 Section {
@@ -109,12 +119,20 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Height", value: "\(Int(model.history.profile.heightCm)) cm")
-                    LabeledContent("Weight", value: "\(Int(model.history.profile.weightKg)) kg")
+                    Toggle("Hands on desk (−10% kcal)", isOn: Binding(
+                        get: { model.history.profile.isDeskMode },
+                        set: { value in Task { await model.setDeskMode(value) } }
+                    ))
+                    .disabled(model.api == nil)
+                    LabeledContent("Height", value: "\(Int(model.history.profile.heightCm.rounded())) cm")
+                    LabeledContent("Weight", value: "\(model.history.profile.weightKg.formatted(.number.precision(.fractionLength(0...1)))) kg")
+                    if let sf = model.history.profile.stepFactor, sf != 1 {
+                        LabeledContent("Step calibration", value: "\(Int((sf * 100).rounded()))%")
+                    }
                 } header: {
                     Text("Profile (steps and calories calculation)")
                 } footer: {
-                    Text("Set on the server side with the HEIGHT_CM and WEIGHT_KG variables.")
+                    Text("Desk mode reduces active calories by ~10% when resting your hands or forearms on a standing desk. Height, weight and step calibration are configured on the web dashboard.")
                 }
             }
             .navigationTitle("Settings")

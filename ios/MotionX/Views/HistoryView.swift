@@ -103,7 +103,7 @@ struct SessionRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(session.startDate.formatted(date: .omitted, time: .shortened))
                     .font(.headline.monospacedDigit())
-                Text("\(Fmt.hms(session.computed.walkS)) · \(Fmt.distance(session.computed.distanceM)) · \(Fmt.int(session.computed.steps)) steps")
+                Text("\(Fmt.hms(session.computed.walkS)) · \(Fmt.distance(session.computed.distanceM)) · \(Fmt.int(session.computed.steps)) steps" + (session.computed.hrAvg.map { " · ♥ \($0)" } ?? ""))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -132,12 +132,23 @@ struct SessionDetailView: View {
                     StatTile(title: "Steps ≈", value: Fmt.int(summary.computed.steps), systemImage: "shoeprints.fill", tint: .orange)
                     StatTile(title: "Calories ≈", value: Fmt.int(summary.computed.kcal), unit: "kcal", systemImage: "flame.fill", tint: .red)
                     StatTile(title: "Avg / max speed", value: "\(Fmt.speed(avgSpeed)) / \(Fmt.speed(summary.maxKmh ?? 0))", unit: "km/h", systemImage: "speedometer", tint: .purple)
+                    if let avg = summary.computed.hrAvg, let maxHr = summary.computed.hrMax {
+                        StatTile(title: "Avg / max HR", value: "\(avg) / \(maxHr)", unit: "bpm", systemImage: "heart.fill", tint: .pink)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Speed profile").font(.headline)
+                    HStack {
+                        Text(summary.computed.hrAvg != nil ? "Speed & heart rate" : "Speed profile").font(.headline)
+                        Spacer()
+                        if let minHr = summary.computed.hrMin, let maxHr = summary.computed.hrMax {
+                            Label("\(minHr)–\(maxHr) bpm", systemImage: "heart.fill")
+                                .font(.caption.weight(.medium).monospacedDigit())
+                                .foregroundStyle(.pink)
+                        }
+                    }
                     if let detail {
-                        SpeedChart(points: detail.events, endMs: (detail.durationS ?? 0) * 1000)
+                        SpeedChart(points: detail.events, endMs: (detail.durationS ?? 0) * 1000, hrPoints: detail.hr ?? [])
                             .frame(height: 200)
                     } else if let error {
                         Text(error).foregroundStyle(.secondary)
@@ -152,6 +163,10 @@ struct SessionDetailView: View {
                         .foregroundStyle(summary.healthSynced == true ? .pink : .secondary)
                     if summary.startEstimated == true {
                         Label("Estimated start time (the ESP32 did not have the time)", systemImage: "clock.badge.questionmark")
+                            .foregroundStyle(.secondary)
+                    }
+                    if summary.deskMode == true {
+                        Label("Desk mode (hands on desk, −10% kcal)", systemImage: "laptopcomputer")
                             .foregroundStyle(.secondary)
                     }
                     if let end = summary.end {

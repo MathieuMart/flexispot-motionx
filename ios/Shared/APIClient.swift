@@ -50,8 +50,24 @@ struct APIClient {
         return try Self.decoder.decode(T.self, from: data)
     }
 
+    func post<Body: Encodable, T: Decodable>(_ path: String, body: Body, timeout: TimeInterval = 10) async throws -> T {
+        var req = URLRequest(url: url(path))
+        req.httpMethod = "POST"
+        req.timeoutInterval = timeout
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(body)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { throw APIError.http(http.statusCode) }
+        return try Self.decoder.decode(T.self, from: data)
+    }
+
     func live() async throws -> LiveResponse { try await get("/api/live") }
     func sessions() async throws -> SessionsResponse { try await get("/api/sessions") }
+    func updateSettings(_ patch: SettingsPatch) async throws -> Profile { try await post("/api/settings", body: patch) }
+    func postHeartRate(_ samples: [HRSample]) async throws -> OKResponse {
+        try await post("/api/hr", body: HRBatch(samples: samples))
+    }
     func session(file: String) async throws -> SessionDetail {
         let safe = file.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? file
         return try await get("/api/sessions/" + safe)

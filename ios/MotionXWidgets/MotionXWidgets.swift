@@ -42,7 +42,11 @@ struct WalkLiveActivity: Widget {
                         Spacer()
                         Metric(value: Fmt.int(st.steps), unit: "steps", icon: "shoeprints.fill")
                         Spacer()
-                        Metric(value: Fmt.int(st.kcal), unit: "kcal", icon: "flame.fill")
+                        if let hr = st.heartRate {
+                            Metric(value: "\(hr)", unit: "bpm", icon: "heart.fill", tint: .pink)
+                        } else {
+                            Metric(value: Fmt.int(st.kcal), unit: "kcal", icon: "flame.fill")
+                        }
                     }
                     .padding(.horizontal, 8)
                     .padding(.top, 4)
@@ -98,10 +102,11 @@ struct Metric: View {
     let value: String
     let unit: String
     let icon: String
+    var tint: Color = accent
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: icon).font(.caption).foregroundStyle(accent)
+            Image(systemName: icon).font(.caption).foregroundStyle(tint)
             Text(value).font(.headline.monospacedDigit())
             Text(unit).font(.caption).foregroundStyle(.secondary)
         }
@@ -137,7 +142,11 @@ struct LockScreenView: View {
                 Spacer()
                 Metric(value: Fmt.int(state.steps), unit: "steps", icon: "shoeprints.fill")
                 Spacer()
-                Metric(value: Fmt.int(state.kcal), unit: "kcal", icon: "flame.fill")
+                if let hr = state.heartRate, !state.ended {
+                    Metric(value: "\(hr)", unit: "bpm", icon: "heart.fill", tint: .pink)
+                } else {
+                    Metric(value: Fmt.int(state.kcal), unit: "kcal", icon: "flame.fill")
+                }
             }
             if isStale && !state.ended {
                 Text("No update since \(state.updatedAt.formatted(date: .omitted, time: .shortened)) — open MotionX")

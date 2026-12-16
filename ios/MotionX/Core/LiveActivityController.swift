@@ -23,15 +23,15 @@ final class LiveActivityController {
             return
         }
 
-        let est = Estimator.compute(points, endMs: live.sessionMs, profile: profile)
+        let est = Estimator.liveValues(live: live, points: points, profile: profile)
         let now = Date()
         var timerStart = now.addingTimeInterval(-TimeInterval(live.walkS))
         // Keeps the timer from jumping by a second on every packet.
         if let prev = last?.walkTimerStart, abs(prev.timeIntervalSince(timerStart)) < 2 { timerStart = prev }
 
         let state = State(speedKmh: live.speedKmh, distanceM: live.distanceM, steps: est.steps, kcal: est.kcal,
-                          walkS: live.walkS, stateLabel: live.stateLabel, moving: live.speedKmh > 0,
-                          walkTimerStart: timerStart, updatedAt: now, ended: false)
+                          walkS: live.walkS, heartRate: live.freshHeartRate(now: now), stateLabel: live.stateLabel,
+                          moving: live.speedKmh > 0, walkTimerStart: timerStart, updatedAt: now, ended: false)
 
         if activity == nil {
             activity = Activity<WalkActivityAttributes>.activities.first { $0.attributes.sessionId == live.sessionId }
@@ -50,8 +50,9 @@ final class LiveActivityController {
             return
         }
 
-        // Immediate update if the speed or state changes, otherwise every 5 s (distance, steps).
+        // Immediate update if the speed or state changes, otherwise every 5 s (distance, steps, HR).
         let changed = last?.speedKmh != state.speedKmh || last?.stateLabel != state.stateLabel
+            || (last?.heartRate == nil) != (state.heartRate == nil)
         guard changed || now.timeIntervalSince(lastPush) >= 5 else { return }
         last = state; lastPush = now
         let a = activity
@@ -64,7 +65,7 @@ final class LiveActivityController {
 
     private func end(final s: State) {
         var f = s
-        f.ended = true; f.moving = false; f.speedKmh = 0; f.updatedAt = .now
+        f.ended = true; f.moving = false; f.speedKmh = 0; f.heartRate = nil; f.updatedAt = .now
         let a = activity
         activity = nil; last = nil
         Task { await a?.end(ActivityContent(state: f, staleDate: nil), dismissalPolicy: .after(.now.addingTimeInterval(10 * 60))) }

@@ -1,5 +1,6 @@
 import BackgroundTasks
 import Foundation
+import HealthKit
 import Observation
 
 @MainActor @Observable
@@ -32,8 +33,12 @@ final class AppModel {
 
     @ObservationIgnored private var isActive = false
     @ObservationIgnored private var refreshDebounce: Task<Void, Never>?
+    /// Session for which the watch app was already launched (once per session).
+    @ObservationIgnored private var watchLaunchedFor: Int?
 
     private init() {
+        WatchLink.shared.activate()
+        WatchLink.shared.send(serverURL: serverURL)
         live.onSessionEvent = { [weak self] ev in self?.sessionEvent(ev) }
         live.onUpdate = { [weak self] in self?.updateActivity() }
         // Detects an ESP32 that went silent even when no new packet arrives.
@@ -48,6 +53,7 @@ final class AppModel {
     // MARK: Live Activity
 
     private func updateActivity() {
+        launchWatchIfNeeded()
         activities.sync(live: live.live, points: live.points, profile: history.profile,
                         enabled: liveActivityEnabled, canStart: isActive)
         if keepAwake && activities.isRunning {
@@ -58,11 +64,29 @@ final class AppModel {
         }
     }
 
+    /// At the start of a session, opens MotionX on the Apple Watch so it measures the heart rate,
+    /// even if the app was not on the watch screen (works while this app is open or kept awake).
+    private func launchWatchIfNeeded() {
+        guard let l = live.live, l.inSession, !l.isStale(), l.sessionId != watchLaunchedFor,
+              l.freshHeartRate() == nil, WatchLink.shared.hasWatchApp, health.isAvailable else { return }
+        watchLaunchedFor = l.sessionId
+        let config = HKWorkoutConfiguration()
+        config.activityType = .walking
+        config.locationType = .indoor
+        health.store.startWatchApp(with: config) { _, _ in }
+    }
+
     func setServer(_ url: String) {
         serverURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
         UserDefaults.standard.set(serverURL, forKey: "serverURL")
+        WatchLink.shared.send(serverURL: serverURL)
         if isActive { live.start(api: api) }
         Task { await history.refresh(api: api) }
+    }
+
+    func setDeskMode(_ enabled: Bool) async {
+        await history.setDeskMode(enabled, api: api)
+        updateActivity()
     }
 
     // MARK: lifecycle
@@ -102,7 +126,7 @@ final class AppModel {
         refreshDebounce?.cancel()
         let isNew = ev.id != nil
         refreshDebounce = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(800))
+            try? await Task.sleep(for: .milliseconds(2500))   // gives the Apple Watch time to flush its final HR samples
             guard let self, !Task.isCancelled else { return }
             if isNew { await self.autoSync() }
             await self.history.refresh(api: self.api)
