@@ -54,9 +54,10 @@ Sent by `/api/status`, by UDP and by `POST /api/live`:
 | Method & path | Description |
 |---|---|
 | `GET /` | dashboard |
-| `GET /api/stream` | Server‑Sent Events: `init` `{live, trace}`, `live` `{live, point, session_id}`, `session` `{file, id}` |
-| `GET /api/live` | last status (`live`), current session trace, UDP packet counter |
-| `GET /api/sessions` | all sessions with `computed` (distance, walk time, steps, kcal) and Health status, plus `settings` |
+| `GET /api/stream` | Server‑Sent Events: `init` `{live, trace}`, `live` `{live, point, hr_point, session_id}`, `session` `{file, id}` |
+| `GET /api/live` | last status (`live`, with `hr_bpm` when Apple Watch is streaming), current session trace (`events` + `hr`), UDP packet counter |
+| `POST /api/hr` | receive heart‑rate samples from the Apple Watch (`{ "samples": [[epochS, bpm], ...] }` or `{ "bpm": 96 }`), streamed live and attached to matching sessions |
+| `GET /api/sessions` | all sessions with `computed` (distance, walk time, steps, kcal, and `hr_avg`/`hr_max`/`hr_min` when recorded) and Health status, plus `settings` |
 | `GET /api/sessions/<file>` | one full session (`?raw` = the file as received, see *Pauses*) |
 | `GET /api/settings` | profile, daily goal and pause length |
 | `POST /api/settings` | change some of them (JSON, only the fields to change); HTTP 400 with the reason if a value is invalid. From a browser, only pages served by this server, opened by IP address, `localhost`, a `.local` name or a name in `ALLOWED_HOSTS`, may call it (HTTP 403 otherwise) |
@@ -69,11 +70,11 @@ Sent by `/api/status`, by UDP and by `POST /api/live`:
 Kept in `data/settings.json` and changed from the dashboard (button next to the status pill):
 
 ```json
-{ "height_cm":175, "weight_kg":75, "step_factor":1, "goal_type":"walk_min", "goal_value":30, "merge_gap_s":300 }
+{ "height_cm":175, "weight_kg":75, "step_factor":1, "desk_mode":false, "goal_type":"walk_min", "goal_value":30, "merge_gap_s":300 }
 ```
 
-`step_factor` multiplies the estimated steps (1.05 = 5 % more, to match a watch). `goal_type` is `walk_min`,
-`distance_km` or `steps`; `goal_value` 0 means no daily goal. Steps and calories are always recomputed from the
+`step_factor` multiplies the estimated steps (1.05 = 5 % more, to match a watch). `desk_mode` applies a −10 % active-calorie adjustment when walking with hands/forearms resting on a standing desk (saved on each new session; older sessions without a saved mode use the current setting). `goal_type` is `walk_min`,
+`distance_km` or `steps`; `goal_value` 0 means no daily goal. Steps and active calories are always recomputed from the
 raw events, so a change applies to the whole history (workouts already in Apple Health keep their values).
 
 ### Pauses

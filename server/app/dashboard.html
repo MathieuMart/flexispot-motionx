@@ -46,8 +46,14 @@
   .hero{background:linear-gradient(180deg,#141416 0%,#0B0B0C 100%);border:1px solid var(--hair);border-radius:28px;overflow:hidden}
   .hero-top{display:flex;flex-wrap:wrap;gap:32px 48px;padding:32px 32px 28px;align-items:stretch}
   .hero-left{flex:0 1 280px;display:flex;flex-direction:column;justify-content:space-between;gap:36px}
+  .hero-status{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
   .status{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--green)}
   .status.idle{color:var(--mut)}
+  .mode-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--hair2);background:transparent;color:var(--mut);font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+  .mode-pill:hover{color:var(--fg);background:rgba(255,255,255,.05)}
+  .mode-pill[aria-pressed="true"]{color:var(--green);border-color:oklch(0.8 0.2 150 / .45);background:oklch(0.8 0.2 150 / .12)}
+  .hr-live{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--pink)}
+  .hr-tag{font-size:12px;font-weight:600;color:var(--pink);white-space:nowrap}
   .speed{display:flex;align-items:baseline;gap:10px}
   .speed b{font-size:128px;font-weight:600;line-height:.85;letter-spacing:-.04em}
   .speed span{font-size:22px;font-weight:500;color:var(--mut)}
@@ -176,6 +182,8 @@
   .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
   .field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500}
   .field input,.field select{font:inherit;font-size:16px;font-weight:400;color:inherit;width:100%;min-width:0;background:#0B0B0C;border:1px solid var(--hair2);border-radius:10px;padding:9px 12px}
+  .check{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--green);margin:0;cursor:pointer}
   .hint{margin:0;font-size:12px;font-weight:400;line-height:1.5;color:var(--mut)}
   .err{margin:0;font-size:13px;color:var(--pink)}
   .err:empty{display:none}
@@ -236,7 +244,11 @@
   <section class="hero" aria-label="Treadmill status">
     <div class="hero-top">
       <div class="hero-left">
-        <span class="status idle" id="status">–</span>
+        <div class="hero-status">
+          <span class="status idle" id="status">–</span>
+          <span class="hr-live num" id="hrLive" hidden></span>
+          <button class="mode-pill" id="deskBtn" type="button" aria-pressed="false" title="Hands resting on desk (−10% active kcal)" hidden>Desk mode</button>
+        </div>
         <div class="speed round num"><b id="speed" class="none">0.0</b><span>km/h</span></div>
       </div>
       <div class="hero-chart">
@@ -330,6 +342,10 @@
     </div>
     <label class="field">Step calibration (%)<input name="step_pct" type="number" inputmode="numeric" min="50" max="200" step="1" required>
       <span class="hint">Steps are estimated from speed and height. If your watch counts 5% more steps than this page, enter 105.</span></label>
+    <div class="field">
+      <label class="check"><input name="desk_mode" type="checkbox"><span>Desk mode (hands on desk, −10% kcal)</span></label>
+      <span class="hint">Resting hands or forearms on a standing desk lowers active energy by ~10%. Saved with each new session.</span>
+    </div>
     <div class="pair">
       <label class="field">Daily goal<select name="goal_type"><option value="walk_min">Walking (min)</option><option value="distance_km">Distance (km)</option><option value="steps">Steps</option></select></label>
       <label class="field">Target<input name="goal_value" type="number" inputmode="decimal" min="0" max="100000" step="any" required><span class="hint">0 = no goal</span></label>
@@ -363,7 +379,7 @@ $('today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long
 // events = [[ms, state, speed×10], ...]
 // The vertical axis zooms on the speeds that were really walked, so that going from 3.0 to 3.5 km/h stays
 // readable on a one-hour session; the start and stop ramps simply leave through the bottom of the chart.
-const GREEN = 'oklch(0.8 0.2 150)', HOLD_MS = 5000;
+const GREEN = 'oklch(0.8 0.2 150)', PINK = 'oklch(0.75 0.19 15)', HOLD_MS = 5000;
 let chartSeq = 0;
 
 function speedScale(events, t0, t1, live){
@@ -394,14 +410,15 @@ function createChart(host){
       '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + GREEN + '" stop-opacity=".32"/><stop offset="1" stop-color="' + GREEN + '" stop-opacity="0"/></linearGradient>' +
       '<clipPath id="' + id + 'k"><rect x="-5" y="-20" width="1010" height="224"/></clipPath></defs>' +
       '<g clip-path="url(#' + id + 'k)"><path class="area" fill="url(#' + id + ')"/>' +
-      '<path class="line" fill="none" stroke="' + GREEN + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g></svg>' +
+      '<path class="line" fill="none" stroke="' + GREEN + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' +
+      '<path class="hrline" fill="none" stroke="' + PINK + '" stroke-width="1.6" stroke-opacity=".85" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g></svg>' +
     '<i class="cur" hidden></i><span class="pin" hidden></span><span class="dot head" hidden></span>' +
     '<div class="tip num" hidden></div><div class="empty" hidden></div>' +
     '</div><div class="yax num"></div></div><div class="xax num"></div>';
   const q = sel => host.querySelector(sel);
-  const plot = q('.plot'), grid = q('.grid'), area = q('.area'), line = q('.line'), head = q('.head'),
+  const plot = q('.plot'), grid = q('.grid'), area = q('.area'), line = q('.line'), hrline = q('.hrline'), head = q('.head'),
         cur = q('.cur'), pin = q('.pin'), tip = q('.tip'), empty = q('.empty'), yax = q('.yax'), xax = q('.xax');
-  let ev = [], t0 = 0, t1 = 1000, sc = { lo: 0, hi: 2, step: 1 }, hover = null, hideT = 0, drawn = '';
+  let ev = [], hr = [], t0 = 0, t1 = 1000, sc = { lo: 0, hi: 2, step: 1 }, hover = null, hideT = 0, drawn = '';
   const yPct = v => (sc.hi - v) / (sc.hi - sc.lo) * 100;       // % from the top; above 100 = below the axis
 
   function drawHover(){
@@ -411,9 +428,11 @@ function createChart(host){
     const t = t0 + hover * (t1 - t0);
     let v = 0;
     for (const e of ev){ if (e[0] > t) break; v = e[2] / 10; }
+    let bpm = null, bestDt = 30000;
+    for (const p of hr){ const dt = Math.abs(p[0] - t); if (dt < bestDt){ bestDt = dt; bpm = p[1]; } }
     cur.style.left = pin.style.left = hover * 100 + '%';
     pin.style.top = Math.min(100, yPct(v)) + '%';
-    tip.innerHTML = '<b>' + v.toFixed(1) + ' km/h</b> · ' + dur(t / 1000);
+    tip.innerHTML = '<b>' + v.toFixed(1) + ' km/h</b>' + (bpm !== null ? ' · <b style="color:var(--pink)">♥ ' + bpm + '</b>' : '') + ' · ' + dur(t / 1000);
     const w = plot.clientWidth, half = tip.offsetWidth / 2;
     tip.style.left = Math.max(half, Math.min(w - half, hover * w)) + 'px';
   }
@@ -424,7 +443,7 @@ function createChart(host){
   plot.addEventListener('pointerleave', e => { clearTimeout(hideT); if (e.pointerType === 'mouse') leave(); else hideT = setTimeout(leave, 2500); });  // a finger lifts at once: keep the readout a moment
 
   function set(events, T, o = {}){
-    ev = events; t1 = Math.max(1000, T); t0 = o.window ? Math.max(0, t1 - o.window) : 0;
+    ev = events; hr = Array.isArray(o.hr) ? o.hr : []; t1 = Math.max(1000, T); t0 = o.window ? Math.max(0, t1 - o.window) : 0;
     sc = speedScale(ev, t0, t1, o.live);
     const X = t => ((t - t0) / (t1 - t0) * 1000).toFixed(1), Y = s => Math.min(215, yPct(s / 10) * 2).toFixed(1);
     let v = 0, from = null, d = '';
@@ -437,6 +456,19 @@ function createChart(host){
     const has = ev.length > 0;
     line.setAttribute('d', has ? d : '');
     area.setAttribute('d', has ? d + ' L1000 215 L0 215 Z' : '');
+
+    // Heart-rate overlay (auto-scaled onto the plot height, separate from speed scale)
+    const visHr = hr.filter(p => p[0] >= t0 && p[0] <= t1);
+    let hd = '';
+    if (visHr.length >= 2){
+      let lo = Infinity, hi = 0;
+      for (const [, b] of visHr){ if (b < lo) lo = b; if (b > hi) hi = b; }
+      const pad = Math.max(5, (hi - lo) * 0.15);
+      lo = Math.max(40, lo - pad); hi = hi + pad;
+      const YH = b => (18 + (hi - b) / (hi - lo) * 164).toFixed(1);
+      hd = visHr.map(([t, b], i) => (i ? 'L' : 'M') + X(t) + ' ' + YH(b)).join(' ');
+    }
+    hrline.setAttribute('d', hd);
     empty.hidden = has; empty.textContent = o.empty || 'No data';
     head.hidden = !(has && o.live); head.style.top = Math.max(0, Math.min(100, yPct(v / 10))) + '%';
 
@@ -462,7 +494,7 @@ function createChart(host){
 }
 
 // ---------------------------------------------------------------- state
-let live = null, trace = { session_id: 0, events: [] }, streamOk = false;
+let live = null, trace = { session_id: 0, events: [], hr: [] }, streamOk = false;
 let sessions = [], settings = null, minWalk = 0;
 let range = 7, daySel = null, dayData = [], daysDrawn = '';   // activity chart: days shown, day being read
 let period = 'day', view = 'list', shown = 25, open = new Set();
@@ -487,22 +519,26 @@ function renderHero(){
   $('plink').hidden = $('plinkwrap').hidden = !hasLink;
   if (hasLink) $('plink').href = 'http://' + l.from;
 
-  // status and speed
+  // status, live heart rate, and speed
   const st = $('status');
   st.textContent = !l ? 'Waiting' : !online ? 'ESP32 offline' : !l.signal ? 'Treadmill off' : (STATES[l.state] || l.state_name);
   st.className = 'status' + (active ? '' : ' idle');
+  const hrFresh = l && l.hr_bpm && l.hr_at && (now - l.hr_at) < 30000;
+  $('hrLive').hidden = !hrFresh;
+  if (hrFresh) $('hrLive').textContent = '♥ ' + l.hr_bpm + ' bpm';
   $('speed').textContent = signal ? l.speed_kmh.toFixed(1) : '0.0';
   $('speed').className = signal ? '' : 'none';
 
   $('wseg').hidden = !active;
   if (active){
-    const extra = (now - l.received_at) / 1000;                 // the counters keep running between two packets
-    const moving = l.speed_kmh > 0, e = l.est || {}, same = walkNow && walkNow.live && walkNow.id === l.session_id;
+    const extra = Math.max(0, Math.min(20, (now - l.received_at) / 1000));   // the counters keep running between two packets
+    const moving = l.speed_kmh > 0, e = l.est || {}, desk = Boolean(settings && settings.desk_mode);
+    const same = walkNow && walkNow.live && walkNow.id === l.session_id && walkNow.desk === desk;
     const c = l.carry || { walk_s: 0, distance_m: 0, steps: 0, kcal: 0 };   // walked before a short pause: the same walk goes on
     const walk = l.walk_s + (moving ? extra : 0), dist = l.distance_m + (moving ? l.speed_kmh / 3.6 * extra : 0);
     let steps = (e.steps || 0) + (e.steps_per_min || 0) * extra / 60, kcal = (e.kcal || 0) + (e.kcal_per_h || 0) * extra / 3600;
     if (same){ steps = Math.max(steps, walkNow.p); kcal = Math.max(kcal, walkNow.k); }   // an estimate never counts backwards
-    walkNow = { live: true, merges: Boolean(l.carry), id: l.session_id, start: now / 1000 - l.elapsed_s, d: dist, w: walk, p: steps, k: kcal };
+    walkNow = { live: true, merges: Boolean(l.carry), desk, id: l.session_id, start: now / 1000 - l.elapsed_s, d: dist, w: walk, p: steps, k: kcal };
     const tw = c.walk_s + walk, td = c.distance_m + dist;
     $('sWk').textContent = dur(tw);
     $('sDi').innerHTML = km(td) + unit('km');
@@ -510,10 +546,12 @@ function renderHero(){
     $('sSt').textContent = nf.format(Math.round(c.steps + steps));
     $('sAv').innerHTML = (tw >= 5 ? (td / tw * 3.6).toFixed(1) : '–') + unit('km/h');
     const vmax = Math.max(0, ...trace.events.map(p => p[2])) / 10;
-    $('ccap').textContent = l.carry ? 'Speed · since the pause' : 'Speed · current session';
-    $('cmax').textContent = vmax ? 'max ' + vmax.toFixed(1) + ' km/h' : '';
+    const hrPts = trace.hr || [];
+    const hrAvg = hrPts.length ? Math.round(hrPts.reduce((a, p) => a + p[1], 0) / hrPts.length) : 0;
+    $('ccap').textContent = (hrPts.length ? 'Speed & HR · ' : 'Speed · ') + (l.carry ? 'since the pause' : 'current session');
+    $('cmax').innerHTML = (vmax ? 'max ' + vmax.toFixed(1) + ' km/h' : '') + (hrAvg ? ' · <span style="color:var(--pink)">♥ avg ' + hrAvg + '</span>' : '');
     document.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.w) === chartWin));
-    heroChart.set(trace.events, (l.session_ms || 0) + extra * 1000, { live: true, window: chartWin * 1000, empty: 'Starting…' });
+    heroChart.set(trace.events, (l.session_ms || 0) + extra * 1000, { live: true, window: chartWin * 1000, hr: hrPts, empty: 'Starting…' });
   } else {                                                      // idle: nothing to display, the last session is in the list
     if (walkNow && walkNow.live){ walkNow.live = false; walkNow.until = now + 30000; }   // just ended: bridges the few seconds before the upload
     else if (walkNow && now > walkNow.until) walkNow = null;
@@ -618,7 +656,8 @@ function drawDay(){
 function renderTotals(){
   document.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === period));
   const now = new Date(), day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
-  const from = period === 'day' ? day0 : period === 'week' ? day0 - 6 * 86400 : 0;
+  const week0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime() / 1000;
+  const from = period === 'day' ? day0 : period === 'week' ? week0 : 0;
   const list = sessions.filter(s => s.start >= from);
   const t = list.reduce((a, s) => ({ d: a.d + s.computed.distance_m, w: a.w + s.computed.walk_s, p: a.p + s.computed.steps, k: a.k + s.computed.kcal }), { d: 0, w: 0, p: 0, k: 0 });
   if (walkNow){ t.d += walkNow.d; t.w += walkNow.w; t.p += walkNow.p; t.k += walkNow.k; }   // the walk in progress counts too
@@ -638,7 +677,9 @@ function rowHTML(s){
   return '<div class="item"><button class="row" data-f="' + esc(s.file) + '" aria-expanded="' + isOpen + '">' +
     '<span class="time num">' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (s.start_estimated ? '≈' : '') + '</span>' +
     '<span class="main"><span class="dist num">' + km(c.distance_m) + '<small> km</small></span><span class="walk num">' + dur(c.walk_s) + '</span>' +
-      (s.parts ? '<span class="pz">' + (s.parts.length - 1) + ' pause' + (s.parts.length > 2 ? 's' : '') + '</span>' : '') + '</span>' +
+      (s.parts ? '<span class="pz">' + (s.parts.length - 1) + ' pause' + (s.parts.length > 2 ? 's' : '') + '</span>' : '') +
+      (s.desk_mode ? '<span class="pz">desk</span>' : '') +
+      (c.hr_avg ? '<span class="hr-tag num">♥ ' + c.hr_avg + '</span>' : '') + '</span>' +
     '<span class="kv num">' +
       '<span><b>' + nf.format(c.steps) + '</b><small>steps</small></span>' +
       '<span><b>' + c.kcal + '</b><small>kcal</small></span>' +
@@ -699,8 +740,10 @@ async function loadDetail(file){
   try{
     const s = await fetchSession(file), el = document.getElementById('d-' + file);
     if (!el) return;
-    el.innerHTML = '<div class="cap"><span>Speed · ' + dur(s.duration_s || 0) + ' total' + (s.pause_s ? ', ' + dur(s.pause_s) + ' paused' : '') + '</span><span class="num">max ' + (s.max_kmh || 0).toFixed(1) + ' km/h</span></div><div></div>';
-    createChart(el.lastChild).set(s.events || [], (s.duration_s || 1) * 1000);
+    const c = s.computed || {};
+    const hrCap = c.hr_avg ? ' · <span style="color:var(--pink)">♥ avg ' + c.hr_avg + ' / max ' + c.hr_max + ' bpm</span>' : '';
+    el.innerHTML = '<div class="cap"><span>' + (c.hr_avg ? 'Speed & HR · ' : 'Speed · ') + dur(s.duration_s || 0) + ' total' + (s.pause_s ? ', ' + dur(s.pause_s) + ' paused' : '') + '</span><span class="num">max ' + (s.max_kmh || 0).toFixed(1) + ' km/h' + hrCap + '</span></div><div></div>';
+    createChart(el.lastChild).set(s.events || [], (s.duration_s || 1) * 1000, { hr: s.hr || [] });
   }catch(e){ const el = document.getElementById('d-' + file); if (el) el.innerHTML = '<div class="empty-state" style="padding:0">Couldn\u2019t load this session.</div>'; }
 }
 
@@ -709,9 +752,15 @@ async function refreshSessions(){
   try{
     const data = await (await fetch('/api/sessions')).json();
     sessions = data.sessions; settings = data.settings; minWalk = data.health_min_walk_s || 0;
+    for (const k in detailCache) delete detailCache[k];         // merged walks or settings may have changed
     if (walkNow && !walkNow.live && sessions.some(s => (s.ids || [s.id]).includes(walkNow.id) && s.start + (s.duration_s || 0) > walkNow.start - 300)) walkNow = null;   // now in the list
-    $('note').innerHTML = 'Steps and calories are estimated by the server from speed (profile ' + settings.height_cm + ' cm, ' + settings.weight_kg + ' kg' +
-      (settings.step_factor !== 1 ? ', steps × ' + settings.step_factor : '') + ').' +
+    const db = $('deskBtn');
+    db.hidden = false;
+    db.setAttribute('aria-pressed', String(Boolean(settings.desk_mode)));
+    db.textContent = settings.desk_mode ? 'Desk mode · −10%' : 'Free arms';
+    $('note').innerHTML = 'Steps and active calories are estimated by the server from speed (profile ' + settings.height_cm + ' cm, ' + settings.weight_kg + ' kg' +
+      (settings.step_factor !== 1 ? ', steps × ' + settings.step_factor : '') +
+      (settings.desk_mode ? ', desk mode' : '') + ').' +
       (minWalk ? ' Sessions shorter than ' + dur(minWalk) + ' are not sent to Health.' : '') +
       ' Raw files are in <code>data/sessions/</code>.';
     renderTotals(); renderActivity(); renderSessions(); renderHero();
@@ -720,12 +769,18 @@ async function refreshSessions(){
 
 function connectStream(){
   const es = new EventSource('/api/stream');
-  es.addEventListener('init', e => { const d = JSON.parse(e.data); live = d.live; trace = d.trace || trace; streamOk = true; renderHero(); });
+  es.addEventListener('init', e => { const d = JSON.parse(e.data); live = d.live; trace = d.trace ? { session_id: d.trace.session_id, events: d.trace.events || [], hr: d.trace.hr || [] } : trace; streamOk = true; renderHero(); });
   es.addEventListener('live', e => {
     const d = JSON.parse(e.data); live = d.live;
     const last = trace.events[trace.events.length - 1];
-    if (d.session_id !== trace.session_id || (d.point && last && d.point[0] < last[0])) trace = { session_id: d.session_id, events: [] };   // same rule as the server
+    if (d.session_id !== trace.session_id || (d.point && last && d.point[0] < last[0])) trace = { session_id: d.session_id, events: [], hr: [] };   // same rule as the server
     if (d.point) trace.events.push(d.point);
+    if (d.hr_point){
+      const hr = trace.hr || (trace.hr = []);
+      const lastH = hr[hr.length - 1];
+      if (!lastH || d.hr_point[0] > lastH[0]) hr.push(d.hr_point);
+      else if (d.hr_point[0] === lastH[0]) hr[hr.length - 1] = d.hr_point;
+    }
     streamOk = true; renderHero();
   });
   es.addEventListener('session', () => refreshSessions());
@@ -734,7 +789,7 @@ function connectStream(){
 
 async function pollLive(){
   if (streamOk) return renderHero();                            // the stream works: refresh the display (counters, age)
-  try{ const d = await (await fetch('/api/live')).json(); live = d.live; trace = d.trace || trace; renderHero(); }
+  try{ const d = await (await fetch('/api/live')).json(); live = d.live; if (d.trace) trace = { session_id: d.trace.session_id, events: d.trace.events || [], hr: d.trace.hr || [] }; renderHero(); }
   catch(e){ $('pstate').textContent = 'Server unreachable'; $('pdot').className = 'dot off'; }
 }
 
@@ -744,6 +799,13 @@ document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { view = b.
 document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { chartWin = Number(b.dataset.w); try { localStorage.setItem('motionx-window', chartWin); } catch {} renderHero(); });
 document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { range = Number(b.dataset.r); daySel = null; try { localStorage.setItem('motionx-range', range); } catch {} renderActivity(); });
 $('more').onclick = () => { shown += 25; renderSessions(); };
+$('deskBtn').onclick = async () => {
+  if (!settings) return;
+  try{
+    const r = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ desk_mode: !settings.desk_mode }) });
+    if (r.ok) refreshSessions();
+  }catch(e){}
+};
 
 // ---------------------------------------------------------------- settings
 {
@@ -751,6 +813,7 @@ $('more').onclick = () => { shown += 25; renderSessions(); };
   $('openSet').onclick = () => {
     if (!settings) return;
     f.height_cm.value = settings.height_cm; f.weight_kg.value = settings.weight_kg; f.step_pct.value = Math.round(settings.step_factor * 100);
+    f.desk_mode.checked = Boolean(settings.desk_mode);
     f.goal_type.value = settings.goal_type; f.goal_value.value = settings.goal_value; f.merge_min.value = Math.round(settings.merge_gap_s / 60);
     $('setErr').textContent = '';
     dlg.showModal();
@@ -760,6 +823,7 @@ $('more').onclick = () => { shown += 25; renderSessions(); };
   $('setForm').onsubmit = async e => {
     e.preventDefault();
     const body = { height_cm: +f.height_cm.value, weight_kg: +f.weight_kg.value, step_factor: f.step_pct.value / 100,
+                   desk_mode: f.desk_mode.checked,
                    goal_type: f.goal_type.value, goal_value: +f.goal_value.value, merge_gap_s: f.merge_min.value * 60 };
     try{
       const r = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), d = await r.json();
